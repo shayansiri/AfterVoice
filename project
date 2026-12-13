@@ -1,0 +1,11 @@
+#!/bin/bash
+set -eu
+cd "$(dirname "$0")"
+case "${1:-}" in
+    demo) exec python3 demo.py ;;
+    test) exec python3 -m unittest ;;
+    setup) exec bash setup.sh ;;
+    run) exec bash run.sh ;;
+    switch) exec .venv/bin/python app.py switch ;;
+    *) echo "Choose demo or test or setup or run or switch" >&2; exit 2 ;;
+esac
