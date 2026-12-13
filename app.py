@@ -110,10 +110,10 @@ async def template(e):
     m = e.message
     item = {"text": m.raw_text or ""}
     if m.grouped_id or m.voice or m.sticker or m.video_note:
-        raise ValueError("Send one text or photo or file at a time")
+        raise ValueError("Send one message at a time")
     if m.document or isinstance(m.media, types.MessageMediaPhoto):
         if m.file.size and m.file.size > 50 * 1024**2:
-            raise ValueError("Keep files under 50 MB")
+            raise ValueError("Pick a file up to 50 MB")
         folder = DATA / uuid.uuid4().hex
         folder.mkdir()
         name = Path(m.file.name or ("file" + (m.file.ext or ".bin"))).name
@@ -124,7 +124,7 @@ async def template(e):
             raise ValueError("Could not download that file")
         item.update(file=str(Path(saved).relative_to(DATA)), doc=bool(m.document))
     elif not item["text"].strip() or (m.media and not m.web_preview):
-        raise ValueError("Send a text or a photo or a file")
+        raise ValueError("Send a message or attach a photo or file")
     return item
 
 
@@ -210,7 +210,7 @@ async def run():
             or not robot.bot
             or robot.id != int(cfg["token"].split(":")[0])
         ):
-            sys.exit("Session mismatch  Run setup again")
+            sys.exit("The accounts do not match  Run setup again")
         if setup:
             print("Owner ID", me.id, "Panel " + robot.username)
             if input("Type yes to confirm the owner and bot  ").strip() != "yes":
@@ -219,7 +219,7 @@ async def run():
             tmp = CONF.with_suffix(".tmp")
             tmp.write_text(json.dumps(cfg))
             tmp.replace(CONF)
-            print("Ready  Run the startup script")
+            print("Next step  bash project run")
             return
         if me.id != cfg["owner"]:
             sys.exit("Wrong owner")
@@ -251,7 +251,7 @@ async def run():
 
             raw = "" if e.message.fwd_from else (e.raw_text or "").strip()
             if e.message.fwd_from and pending not in ("a", "b"):
-                return await say("Pick First message or Second message first")
+                return await say("Tap First message or Second message before you forward anything")
             act = ACTIONS.get(raw) if not e.media else None
             if raw in ["/start", "/cancel"] and not e.media:
                 act = "status"
@@ -265,14 +265,14 @@ async def run():
                         )
                     q.put("transfer", [uuid.uuid4().hex, time.time() + 86400])
                     return await say(
-                        "You have 24 hours to switch accounts\nRun the switch command in your project folder\nKeep login codes and passwords out of this chat\nThe new account takes over the panel\nTap Cancel to back out\n\nbash project switch"
+                        "You have 24 hours to make the switch\nRun this from the project folder\nKeep login codes and passwords out of this chat\nThe new account takes over the panel\nTap Cancel to back out\n\nbash project switch"
                     )
                 if act in ("on", "off", "cancel") or raw == "/cancel":
                     q.put("transfer", None)
                 if act == "off":
                     q.stop()
                     return await say(
-                        "Stopped and cleared the queue\nA send already in progress may still finish"
+                        "Cleared the queue\nAnything already on its way might still go through"
                     )
                 if act == "on":
                     if not all(q.get(k) for k in ("a", "b")):
@@ -280,7 +280,7 @@ async def run():
                     q.put("since", int(time.time()))
                     q.put("on", True)
                     return await say(
-                        "You are all set\nEach new private voice note gets its own pair of messages"
+                        "All set\nBoth messages will go out after each voice note you send in a private chat"
                     )
                 if act == "preview":
                     for k in ("a", "b"):
@@ -300,11 +300,16 @@ async def run():
                     pending = act
                     if act in ("a", "b"):
                         return await say(
-                            "Send a text or photo or file or forward one message with the sender shown\nKeep the forwarded message in this chat\nIf your text matches a button start it with a slash followed by text and a space"
+                            "Type a message or attach a photo or file\nYou can also forward a single message here\nLeave the sender visible and keep the forward in this chat\nIf your message matches a button name type a slash then text then a space before your message"
                         )
                     if act in ("read", "wait"):
-                        return await say("Pick a delay from 0 to 86400 seconds")
-                    return await say("Send a numeric user ID or a username starting with the at sign")
+                        prompt = (
+                            "How long should I wait before marking the chat as read"
+                            if act == "read"
+                            else "How long should I wait after reading before I send both messages"
+                        )
+                        return await say(prompt + "\nPick a delay in seconds from 0 to 86400")
+                    return await say("Send their user ID or include the at sign before their username")
                 if pending:
                     k = pending
                     if k in ("a", "b"):
@@ -312,7 +317,7 @@ async def run():
                             item = await forwarded(user, robot, e.message)
                             if not item:
                                 return await say(
-                                    "Could not save that one\nTry forwarding a single message that allows sharing"
+                                    "That one did not save\nTry forwarding just one message and keep the sender visible"
                                 )
                         else:
                             item = await template(e)
@@ -386,9 +391,9 @@ async def run():
                                 q.put("offer", None)
                                 q.put("transfer", None)
                                 if not await asyncio.wait_for(user.log_out(), 15):
-                                    print("Check old Devices")
+                                    print("Check Devices in Telegram on your previous account")
                             except Exception:
-                                print("Check old Devices")
+                                print("Check Devices in Telegram on your previous account")
                             return
                         q.put("offer", None)
                     if not await q.tick(
@@ -409,7 +414,7 @@ async def run():
                     await asyncio.sleep(1)
 
         (DATA / "bot.pid").write_text(str(os.getpid()))
-        print("Running " + robot.username + "")
+        print("Running " + robot.username)
         task = asyncio.create_task(worker())
         try:
             done, _ = await asyncio.wait(
@@ -452,7 +457,7 @@ async def switch():
         )
 
     if not valid():
-        sys.exit("Request replacement in the current panel first")
+        sys.exit("Tap Switch account in the bot first")
     phone = getpass.getpass("New phone with country code  ").strip()
     if not re.fullmatch(r"\+[1-9][0-9]{6,14}", phone):
         sys.exit("Invalid phone")
@@ -477,7 +482,7 @@ async def switch():
         print("New owner ID", me.id)
         if (
             input(
-                "Type YES to switch owners and sign out the previous service session  "
+                "Type YES to move the panel and sign the app out of the old account  "
             ).strip()
             != "YES"
         ):
@@ -498,7 +503,7 @@ async def switch():
                 sent = False
                 sys.exit("Cancelled")
             await asyncio.sleep(0.5)
-        print("Still waiting  Check status and Devices")
+        print("Still waiting  Check the bot status and your Telegram devices")
     finally:
         if not sent:
             try:
@@ -507,7 +512,7 @@ async def switch():
                 if await c.is_user_authorized():
                     await c.log_out()
             except Exception:
-                print("Check Devices")
+                print("Check Devices in Telegram")
         if c.is_connected():
             await c.disconnect()
         db.close()

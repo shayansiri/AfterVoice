@@ -1,64 +1,73 @@
 ![AfterVoice](cover.png)
 
-## Send a voice note and get back to work
+Send a voice note on Telegram and AfterVoice sends the next two messages for you
 
-Imagine sending the same two messages after every voice note
+I built it so you can walk a client through a project and head straight into your next call
 
-A project brief and a sample from another chat
+AfterVoice can send the brief as a PDF and forward a sample from another chat
 
-I built AfterVoice to handle that part
+## Give it a spin
 
-Pick both messages in Telegram and set the timing once
-
-## The last five seconds
-
-The tricky bit was a reply that came in after the first read check
-
-Here is the test case I used to catch it
-
-At 120 seconds the app marks the chat as read
-
-At 145 seconds a new reply lands
-
-At 150 seconds the app checks the chat again before sending the pair
-
-If the app cannot confirm the read it holds back both messages for that voice note
-
-## Try it offline
-
-From the project folder run this with Bash and Python 3
+Run this from the project folder with Bash and Python 3
 
     bash project demo
 
-You can watch all 150 seconds play out in a moment without signing in or sending a real message
+The demo skips the wait and never connects to Telegram
 
-## Hook it up to Telegram
+     40 seconds   Alex   New message
+    120 seconds   Alex   Marked as read
+    145 seconds   Alex   New message
+    150 seconds   Alex   Marked as read
+    150 seconds   Alex   Sent the project brief
+    150 seconds   Alex   Forwarded the sample
 
-I built this on Linux with Python and Telethon and used SQLite to keep track of each chat
+## Why check twice
 
-Run setup first and enter your Telegram API details and bot token in the terminal
+That second reply from Alex is easy to miss
+
+Alex wrote back five seconds before the brief went out and the first check had already run
+
+So I added one more check right before the first send
+
+If the chat still has unread messages after three tries the app skips both sends for that voice note
+
+## Set it up on Telegram
+
+I run this on Linux with Python and Telethon
+
+Get your API ID and API hash from Telegram
+
+Create a bot with BotFather and have the token handy
 
     bash project setup
     bash project run
 
-Open the bot from the same account and preview both messages before you turn it on
+Open the bot from the account you just connected
 
-Each voice note you send in a private chat gets its own pair even if nobody replies
+Pick **First message** and **Second message** then tap **Preview** to see what will go out
 
-You can skip specific chats and mix text with photos or files or forwarded messages
+Use **Skip a chat** for anyone you want to leave out before you tap **Turn on**
 
-Keep forwarded messages in the bot chat so the app can find them later
+The bot handles the settings and your own account sends the messages
 
-Keep the private folder off GitHub since it holds your login sessions and settings
+Each voice note you send in a private chat starts a fresh timer even if nobody replies
 
-## What happens after a restart
+Leave forwarded messages in the bot chat so the app can find them later
 
-SQLite remembers which step each chat reached
+The private folder holds your Telegram sessions and settings so keep it off GitHub
 
-If the app stops halfway through a send and delivery is unclear it flags that job for review instead of sending the same message twice
+## What happens if the app goes down
+
+I save each step in SQLite so the app can pick up a pending job after a restart
+
+The tricky part is figuring out whether Telegram got a message right before a crash
+
+Retrying could send it twice
+
+AfterVoice flags that send for review so you can check the chat first
 
 ## Run the tests
 
     bash project test
 
-The tests use a virtual clock and a temporary database so you can check late replies and restarts without a Telegram account
+The tests use a fake clock and a temporary database so you can try late replies and restarts without a Telegram account
